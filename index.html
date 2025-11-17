@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<title>Dalli Klick Ultra – Premium</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+body{font-family:Arial,Helvetica,sans-serif;background:#0d0d17;color:#eee;margin:0;padding:20px;}
+.wrapper{max-width:900px;margin:auto;background:#111827;padding:20px;border-radius:12px;}
+button,select,input{padding:8px 12px;margin:4px;border-radius:6px;border:1px solid #555;background:#1e1e2e;color:#eee;cursor:pointer;}
+button:hover:not(:disabled){background:#333;}
+canvas{width:100%;background:#000;border-radius:8px;margin-top:10px;}
+#hud{display:flex;gap:20px;margin-top:10px;font-size:1rem;}
+.flash{animation:flash 0.3s;}
+@keyframes flash{0%{transform:scale(1.05);}100%{transform:scale(1);}}
+</style>
+</head>
+<body>
+<div class="wrapper">
+<h1>Dalli Klick Ultra</h1>
+<p>Eigenes Bild hochladen → Start → Kacheln aufdecken → Punkte sammeln!</p>
+
+<input type="file" id="file" accept="image/*"/>
+<select id="size">
+<option value="4">4×4</option>
+<option value="5">5×5</option>
+<option value="6">6×6</option>
+<option value="7">7×7</option>
+</select>
+
+<button id="start" disabled>Start</button>
+<button id="next" disabled>Nächste Kachel</button>
+<button id="all" disabled>Alles aufdecken</button>
+
+<div id="hud">
+<div>⏱ Zeit: <span id="time">0.0</span>s</div>
+<div>⭐ Punkte: <span id="score">0</span></div>
+<div>📦 Übrig: <span id="left">0</span></div>
+</div>
+
+<canvas id="c" width="800" height="500"></canvas>
+</div>
+
+<script>
+let img=null, order=[], grid=4, cvs=document.getElementById('c'), 
+    ctx=cvs.getContext('2d'), timer=null, t=0, score=0;
+
+const sndReveal=new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=");
+const sndWin=new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=");
+
+document.getElementById('file').onchange=e=>{
+ let f=e.target.files[0]; if(!f)return;
+ let R=new FileReader();
+ R.onload=ev=>{img=new Image();img.onload=()=>{document.getElementById('start').disabled=false};img.src=ev.target.result;}
+ R.readAsDataURL(f);
+};
+
+document.getElementById('start').onclick=()=>{
+ grid=parseInt(document.getElementById('size').value);
+ let iw=img.naturalWidth, ih=img.naturalHeight, sc=Math.min(800/iw,500/ih);
+ cvs.width=iw*sc; cvs.height=ih*sc;
+ order=[...Array(grid*grid).keys()];
+ shuffle(order);
+
+ t=0; score=0;
+ document.getElementById('time').textContent="0.0";
+ document.getElementById('score').textContent=score;
+
+ startTimer();
+
+ drawGrid();
+ updateLeft();
+
+ document.getElementById('next').disabled=false;
+ document.getElementById('all').disabled=false;
+};
+
+document.getElementById('next').onclick=()=>{
+ if(order.length===0)return;
+ let i=order.pop();
+ reveal(i);
+ updateLeft();
+ sndReveal.play();
+
+ score+=5;
+ document.getElementById('score').textContent=score;
+
+ flashHUD();
+
+ if(order.length===0){
+   stopTimer();
+   score=Math.round(score + 200 - t);
+   document.getElementById('score').textContent=score;
+   sndWin.play();
+   alert("Fertig! Punkte: "+score);
+ }
+};
+
+document.getElementById('all').onclick=()=>ctx.drawImage(img,0,0,cvs.width,cvs.height);
+
+function reveal(i){
+ let tw=cvs.width/grid, th=cvs.height/grid;
+ let iw=img.naturalWidth/grid, ih=img.naturalHeight/grid;
+ let y=Math.floor(i/grid), x=i%grid;
+ ctx.drawImage(img,x*iw,y*ih,iw,ih,x*tw,y*th,tw,th);
+}
+
+function drawGrid(){
+ ctx.fillStyle="#000"; ctx.fillRect(0,0,cvs.width,cvs.height);
+ ctx.strokeStyle="#333";
+ let tw=cvs.width/grid, th=cvs.height/grid;
+ for(let y=0;y<grid;y++)for(let x=0;x<grid;x++)ctx.strokeRect(x*tw,y*th,tw,th);
+}
+
+function shuffle(a){
+ for(let i=a.length-1;i>0;i--){
+   let j=Math.floor(Math.random()*(i+1));
+   [a[i],a[j]]=[a[j],a[i]];
+ }
+}
+
+function startTimer(){
+ stopTimer();
+ timer=setInterval(()=>{
+   t+=0.1;
+   document.getElementById('time').textContent=t.toFixed(1);
+ },100);
+}
+
+function stopTimer(){ if(timer)clearInterval(timer); }
+
+function updateLeft(){ document.getElementById('left').textContent=order.length; }
+
+function flashHUD(){
+ document.getElementById('score').classList.add("flash");
+ setTimeout(()=>document.getElementById('score').classList.remove("flash"),300);
+}
+</script>
+</body>
+</html>
